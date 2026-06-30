@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Informe a Gerencia · Estatus de Planta · REMSA</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+  :root{
+    --navy:#0f2747; --gold:#c8a04a;
+    --verde:#1D9E75; --verde-d:#0B5742; --verde-bg:#B7E8D6;
+    --rojo:#E24B4A;  --rojo-d:#8A2424;  --rojo-bg:#F8C4C4;
+    --ambar:#EF9F27; --ambar-d:#6E4108; --ambar-bg:#FAD89A;
+    --mora:#7F77DD;  --mora-d:#322B78;  --mora-bg:#CFCBF2;
+    --azul:#378ADD;  --azul-d:#134E86;  --azul-bg:#B8D7F4;
+    --gris:#888780;  --gris-d:#3A3A37;  --gris-bg:#D6D4CA;
+    --bg:#f4f6f9; --line:#e2e8f0; --txt:#1e293b; --muted:#64748b;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+       background:var(--bg); color:var(--txt); padding:18px; -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px; margin:0 auto}
+
+  .toolbar{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px}
+  .toolbar label{font-size:13px; color:var(--muted)}
+  .toolbar input, .toolbar select{padding:8px 10px; border:1px solid var(--line); border-radius:8px; font-size:14px; background:#fff}
+  .toolbar .grow{flex:1}
+  .btn{border:1px solid var(--navy); background:var(--navy); color:#fff; border-radius:8px; padding:9px 15px; font-size:14px; cursor:pointer; font-weight:600; white-space:nowrap}
+  .btn.alt{background:#fff; color:var(--navy)}
+  .btn:active{transform:scale(.98)}
+  .hint{font-size:13px; color:var(--muted); margin-bottom:14px; line-height:1.5}
+
+  #captura{background:var(--bg); padding:24px; border-radius:14px}
+
+  .head{border-bottom:3px solid var(--gold); padding-bottom:13px; margin-bottom:20px}
+  .head h1{color:var(--navy); font-size:23px}
+  .head h1 span{color:var(--gold)}
+  .head .meta{font-size:14px; color:#475569; margin-top:5px}
+  .head .meta b{color:var(--navy)}
+
+  .top{display:grid; grid-template-columns:auto 1fr; gap:22px; align-items:stretch; margin-bottom:24px}
+  .global{text-align:center; padding:18px 30px; background:#fff; border-radius:var(--border-radius-lg,12px);
+          border-left:6px solid var(--verde); box-shadow:0 1px 3px rgba(0,0,0,.06);
+          display:flex; flex-direction:column; justify-content:center}
+  .global .lbl{font-size:15px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em}
+  .global .val{font-size:70px; font-weight:700; color:var(--verde-d); line-height:1.05}
+  .global .sub{font-size:14px; color:#94a3b8; margin-top:2px}
+  .global .veredicto{font-size:12px; font-weight:600; margin-top:8px; padding-top:8px; border-top:1px solid var(--line)}
+
+  .mini{display:grid; grid-template-columns:repeat(3,1fr); gap:11px}
+  .mcard{background:#fff; border-radius:11px; padding:14px 16px; box-shadow:0 1px 3px rgba(0,0,0,.06); border-left:5px solid var(--gris); display:flex; flex-direction:column; justify-content:center}
+  .mcard.op{border-color:var(--verde)} .mcard.stop{border-color:var(--rojo)} .mcard.tot{border-color:var(--navy)}
+  .mcard .v{font-size:42px; font-weight:700; line-height:1}
+  .mcard.op .v{color:var(--verde-d)} .mcard.stop .v{color:var(--rojo-d)} .mcard.tot .v{color:var(--navy)}
+  .mcard .l{font-size:15px; color:var(--muted); margin-top:5px}
+
+  .sec-tit{font-size:14px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin-bottom:12px}
+  .cols{display:grid; grid-template-columns:1.25fr 1fr; gap:28px; align-items:start; margin-bottom:24px}
+
+  .proc{margin-bottom:11px}
+  .proc .r{display:flex; justify-content:space-between; font-size:14px; margin-bottom:4px}
+  .proc .nm{color:var(--txt); font-weight:500}
+  .proc .pc{font-weight:700}
+  .proc .frac{color:#94a3b8; font-weight:400; font-size:13px}
+  .proc .bar{height:9px; background:#e9edf2; border-radius:5px; overflow:hidden}
+  .proc .fill{height:100%}
+  .proc-alerta{background:#fff; border-radius:9px; padding:10px 12px; box-shadow:0 1px 3px rgba(0,0,0,.05); margin-bottom:8px}
+  .proc-alerta .r{font-size:15px}
+  .proc-alerta .bar{height:11px}
+  .sanos-tit{font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; margin:14px 0 8px}
+  .sanos-grid{display:flex; flex-wrap:wrap; gap:6px}
+  .sano-chip{font-size:12px; font-weight:500; color:var(--verde-d); background:var(--verde-bg); border-radius:20px; padding:4px 11px}
+  .proc-inact .nm{color:#94a3b8}
+
+  .exc{display:flex; align-items:center; gap:12px; border-left:5px solid; border-radius:8px; padding:9px 13px; margin-bottom:6px; cursor:pointer}
+  .exc .m{font-size:15px; font-weight:700; min-width:118px}
+  .exc .e{font-size:13px; font-weight:600; min-width:96px}
+  .exc .p{font-size:12px; color:var(--muted); min-width:110px; max-width:130px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .exc.detenida{background:var(--ambar-bg); border-color:var(--ambar)} .exc.detenida .m,.exc.detenida .e{color:var(--ambar-d)}
+  .exc.correctivo{background:var(--rojo-bg); border-color:var(--rojo)} .exc.correctivo .m,.exc.correctivo .e{color:var(--rojo-d)}
+  .exc.ajuste{background:var(--mora-bg); border-color:var(--mora)} .exc.ajuste .m,.exc.ajuste .e{color:var(--mora-d)}
+  .exc.demanda{background:var(--gris-bg); border-color:var(--gris)} .exc.demanda .m,.exc.demanda .e{color:var(--gris-d)}
+  .exc.personal{background:var(--azul-bg); border-color:var(--azul)} .exc.personal .m,.exc.personal .e{color:var(--azul-d)}
+  .exc-vacio{font-size:14px; color:#94a3b8; text-align:center; padding:18px; border:1px dashed var(--line); border-radius:9px}
+  .motivo-in{flex:2; min-width:140px; border:1px solid rgba(0,0,0,.12); border-radius:6px; padding:5px 9px; font-size:12px; background:rgba(255,255,255,.6); color:#1e293b}
+  .paro-t{font-size:12px; font-weight:700; padding:2px 8px; border-radius:12px; background:rgba(0,0,0,.08); white-space:nowrap}
+  .motivo-in:focus{outline:none; border-color:rgba(0,0,0,.3); background:#fff}
+
+  .trend-wrap{background:#fff; border-radius:11px; padding:16px; box-shadow:0 1px 3px rgba(0,0,0,.06); margin-bottom:24px}
+  .trend-empty{font-size:13px; color:#94a3b8; text-align:center; padding:24px; line-height:1.6}
+
+  /* editor: catálogo de máquinas por proceso (no se exporta) */
+  .editor{background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:20px}
+  .editor h3{font-size:14px; color:var(--navy); margin-bottom:6px}
+  .ed-proc{margin-bottom:14px}
+  .ed-proc .pt{font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; margin-bottom:6px}
+  .ed-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:6px}
+  .chip{display:flex; align-items:center; gap:7px; padding:7px 9px; border-radius:8px; cursor:pointer; border-left:4px solid; font-size:13px; font-weight:600}
+  .chip .d{width:8px;height:8px;border-radius:50%;flex:none}
+  .chip.operacion{background:var(--verde-bg); border-color:var(--verde); color:var(--verde-d)} .chip.operacion .d{background:var(--verde)}
+  .chip.detenida{background:var(--ambar-bg); border-color:var(--ambar); color:var(--ambar-d)} .chip.detenida .d{background:var(--ambar)}
+  .chip.correctivo{background:var(--rojo-bg); border-color:var(--rojo); color:var(--rojo-d)} .chip.correctivo .d{background:var(--rojo)}
+  .chip.ajuste{background:var(--mora-bg); border-color:var(--mora); color:var(--mora-d)} .chip.ajuste .d{background:var(--mora)}
+  .chip.demanda{background:var(--gris-bg); border-color:var(--gris); color:var(--gris-d)} .chip.demanda .d{background:var(--gris)}
+  .chip.personal{background:var(--azul-bg); border-color:var(--azul); color:var(--azul-d)} .chip.personal .d{background:var(--azul)}
+
+  .foot{margin-top:16px; font-size:12px; color:#94a3b8; text-align:right}
+  /* Fuentes ampliadas solo al exportar la imagen (no afecta edición) */
+  .exportando .head h1{font-size:28px}
+  .exportando .head .meta{font-size:16px}
+  .exportando .global .lbl{font-size:17px}
+  .exportando .global .val{font-size:78px}
+  .exportando .global .sub{font-size:16px}
+  .exportando .mcard .v{font-size:48px}
+  .exportando .mcard .l{font-size:17px}
+  .exportando .sec-tit{font-size:16px}
+  .exportando .proc .r{font-size:16px}
+  .exportando .proc .frac{font-size:14px}
+  .exportando .exc .m{font-size:17px}
+  .exportando .exc .e{font-size:15px}
+  .exportando .exc .p{font-size:14px; max-width:160px}
+  .exportando .motivo-print{font-size:14px !important}
+  .exportando .foot{font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="toolbar">
+    <label>Turno</label>
+    <select id="turno"><option>1</option><option>2</option><option>3</option></select>
+    <input id="resp" placeholder="Responsable" value="Manuel" style="width:150px">
+    <span class="grow"></span>
+    <span id="conexion" style="font-size:12px; color:var(--muted); display:flex; align-items:center; gap:5px;">conectando…</span>
+    <button class="btn alt" id="btn-oee">Ver análisis OEE ↗</button>
+    <button class="btn alt" id="btn-guardar">Guardar corte</button>
+    <button class="btn alt" id="btn-reset">Reiniciar</button>
+    <button class="btn" id="btn-png">Descargar PNG</button>
+  </div>
+  <div class="hint">Cambia el estatus en el catálogo de abajo (clic en cada máquina). El informe se actualiza solo. "Guardar corte" registra la disponibilidad del momento para construir la tendencia.</div>
+
+  <div id="captura">
+    <div class="head">
+      <h1>Estatus de planta <span>· REMSA</span></h1>
+      <div class="meta">Informe a Gerencia · Corte: <b id="corte">—</b> · Turno: <b id="m-turno">1</b> · <b id="m-resp">Manuel</b></div>
+    </div>
+
+    <div class="top">
+      <div class="global">
+        <div class="lbl">Disponibilidad global</div>
+        <div class="val" id="g-disp">0%</div>
+        <div class="sub" id="g-sub">— de — activos</div>
+        <div class="veredicto" id="g-veredicto"></div>
+      </div>
+      <div class="mini">
+        <div class="mcard op"><div class="v" id="m-op">0</div><div class="l">Operando</div></div>
+        <div class="mcard stop"><div class="v" id="m-stop">0</div><div class="l">Detenidas</div></div>
+        <div class="mcard tot"><div class="v" id="m-tot">0</div><div class="l">Total activos</div></div>
+      </div>
+    </div>
+
+    <div class="cols">
+      <div>
+        <div class="sec-tit">⚠ Requieren atención</div>
+        <div id="excepciones"></div>
+      </div>
+      <div>
+        <div class="sec-tit">Disponibilidad por proceso</div>
+        <div id="procesos"></div>
+      </div>
+    </div>
+
+    <div id="analisis-extra">
+      <div class="sec-tit">Tendencia de disponibilidad</div>
+      <div class="trend-wrap">
+        <div id="trend-empty" class="trend-empty">Aún no hay cortes guardados.<br>Usa "Guardar corte" al cerrar cada turno; con 2 o más cortes aparecerá la tendencia.</div>
+        <div style="position:relative; height:200px; display:none;" id="trend-box"><canvas id="trend"></canvas></div>
+      </div>
+
+      <div class="sec-tit">Causas de paro acumuladas <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)">(de los cortes guardados)</span></div>
+      <div class="trend-wrap">
+        <div id="pareto-empty" class="trend-empty">Sin datos acumulados todavía. Guarda cortes para ver qué causa concentra más paros.</div>
+        <div style="position:relative; height:200px; display:none;" id="pareto-box"><canvas id="pareto"></canvas></div>
+      </div>
+    </div>
+
+    <div class="foot">Informe a Gerencia · REMSA · <span id="corte2">—</span></div>
+  </div>
+
+  <div class="editor">
+    <h3>Catálogo de máquinas — clic para cambiar estatus</h3>
+    <div style="font-size:12px; color:var(--muted); margin-bottom:14px;">Operando → Detenida → Correctivo → Ajuste → Sin demanda → Sin personal</div>
+    <div id="editor-procs"></div>
+  </div>
+</div>
+
+<script>
+// ====================================================================
+// URL del dashboard OEE publicado. CAMBIA esta línea cuando publiques
+// el dashboard en Netlify (ej. "https://oee-remsa.netlify.app").
+// Mientras esté vacía, el botón avisa que falta configurar.
+const URL_DASHBOARD_OEE = "https://oeeproduccion.netlify.app/";
+// ====================================================================
+
+// ---- Firebase (Realtime Database) ----
+const firebaseConfig = {
+  apiKey: "AIzaSyAa0pgxupYtKwy6ab9TyiY7eAiEKdqYX50",
+  authDomain: "informegerencia-46329.firebaseapp.com",
+  databaseURL: "https://informegerencia-46329-default-rtdb.firebaseio.com",
+  projectId: "informegerencia-46329",
+  storageBucket: "informegerencia-46329.firebasestorage.app",
+  messagingSenderId: "182894958377",
+  appId: "1:182894958377:web:ee7277b4e639e5fe7c0938"
+};
+let db=null, fbOK=false;
+try{
+  firebase.initializeApp(firebaseConfig);
+  db=firebase.database();
+  fbOK=true;
+}catch(e){ console.warn("Firebase no disponible, se usará almacenamiento local:",e); }
+
+// ---- Segundo Firebase: CMMS (solo lectura de órdenes de trabajo) ----
+const cmmsConfig = {
+  apiKey: "AIzaSyCxfZXnS7IHWhC7QGbtvlE97NB0-8-kFfE",
+  authDomain: "remsa-ot-mtto.firebaseapp.com",
+  databaseURL: "https://remsa-ot-mtto-default-rtdb.firebaseio.com",
+  projectId: "remsa-ot-mtto",
+  storageBucket: "remsa-ot-mtto.firebasestorage.app",
+  messagingSenderId: "783369403107"
+};
+let dbCmms=null, cmmsOK=false;
+let otAbiertas={}; // { NOMBRE_MAQUINA: {tipo, fechaInicio} }
+try{
+  const appCmms=firebase.initializeApp(cmmsConfig,"cmms");
+  dbCmms=firebase.database(appCmms);
+  cmmsOK=true;
+}catch(e){ console.warn("CMMS Firebase no disponible:",e); }
+
+// Suscripción a las OTs del CMMS: detecta máquinas con paro de mantenimiento activo
+function iniciarSyncCMMS(){
+  if(!cmmsOK || !dbCmms) return;
+  dbCmms.ref("ordenes").on("value", snap=>{
+    const val=snap.val()||{};
+    const nuevo={};
+    Object.values(val).forEach(ot=>{
+      if(ot && ot.estado==="Abierta" && (ot.parada==="SI"||ot.parada===true) && ot.maquina){
+        // si hay varias OT abiertas para la misma máquina, conserva la más antigua (mayor tiempo de paro)
+        if(!nuevo[ot.maquina] || new Date(ot.fechaInicio) < new Date(nuevo[ot.maquina].fechaInicio)){
+          nuevo[ot.maquina]={tipo:ot.tipo, fechaInicio:ot.fechaInicio};
+        }
+      }
+    });
+    otAbiertas=nuevo;
+    render();
+  }, err=>console.warn("Lectura OTs CMMS falló:",err));
+}
+
+// Formatea duración desde una fecha ISO hasta ahora
+function tiempoParo(fechaIni){
+  if(!fechaIni) return "";
+  const ms=Date.now()-new Date(fechaIni).getTime();
+  if(ms<0) return "";
+  const min=Math.floor(ms/60000);
+  const h=Math.floor(min/60), m=min%60;
+  if(h>0) return h+"h "+m+"min";
+  return m+"min";
+}
+
+// Clasificacion por proceso (de tu CSV). Nombres oficiales de planta.
+const PROCESOS = {
+  "Botellas sopladas": ["APF3002MAX","APF3002","APF3002-II","APF6004"],
+  "Botellas y frascos": ["AOKI2","AOKI4"],
+  "Etiquetado": ["POLICLAD","MANOMEC"],
+  "Garrafas PEAD": ["R4","SPB3"],
+  "Garrafas PET": ["YUS","ALFILL","ALFILL2"],
+  "Garrafón": ["ASB","UPF-30"],
+  "Preformas": ["HAITIAN2","HAITIAN4","HAITIAN5","HAITIAN6"],
+  "Tapas y asas": ["HAITIAN3","CSD180","HAITIAN1","NISSEI1","NISSEI2"],
+};
+const ROSTER = Object.values(PROCESOS).flat();
+
+const ESTADOS = ["operacion","detenida","correctivo","ajuste","demanda","personal"];
+const META = {
+  operacion:{label:"Operando",det:false,cuenta:true},
+  detenida:{label:"Detenida",det:true,cuenta:true},
+  correctivo:{label:"Correctivo",det:true,cuenta:true},
+  ajuste:{label:"Ajuste",det:true,cuenta:true},
+  demanda:{label:"Sin demanda",det:false,cuenta:false},
+  personal:{label:"Sin personal",det:false,cuenta:false},
+};
+const PRIO={correctivo:0,detenida:1,ajuste:2,demanda:3,personal:4};
+const STORE_KEY="remsa_cortes_v1";
+
+let estado={};
+let motivos={};
+function reset(){ ROSTER.forEach(m=>{estado[m]="operacion"; motivos[m]="";}); }
+reset();
+
+function hora(){return new Date().toLocaleString("es-MX",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});}
+function dispProceso(maqs){
+  const cuentan=maqs.filter(m=>META[estado[m]].cuenta);
+  const op=maqs.filter(m=>estado[m]==="operacion").length;
+  return cuentan.length?Math.round(op/cuentan.length*100):null;
+}
+function colorPct(p){return p>=90?["#1D9E75","#0F6E56"]:p>=70?["#EF9F27","#854F0B"]:["#E24B4A","#A32D2D"];}
+
+function render(){
+  const op=ROSTER.filter(m=>estado[m]==="operacion").length;
+  const det=ROSTER.filter(m=>META[estado[m]].det).length;
+  const base=ROSTER.filter(m=>META[estado[m]].cuenta).length;
+  const disp=base?Math.round(op/base*100):0;
+
+  document.getElementById("g-disp").textContent=disp+"%";
+  document.getElementById("g-sub").textContent=op+" de "+base+" activos productivos";
+  const gEl=document.querySelector(".global"); const gc=colorPct(disp);
+  gEl.style.borderLeftColor=gc[0]; document.getElementById("g-disp").style.color=gc[1];
+  document.getElementById("m-op").textContent=op;
+  document.getElementById("m-stop").textContent=det;
+  document.getElementById("m-tot").textContent=ROSTER.length;
+
+  // calcular procesos con problema (bajo 100% y con actividad)
+  const META_PROC=Object.entries(PROCESOS).map(([n,maqs])=>({n,maqs,pct:dispProceso(maqs)}));
+  const conProblema=META_PROC.filter(p=>p.pct!==null && p.pct<100);
+  const sanos=META_PROC.filter(p=>p.pct===100);
+  const sinAct=META_PROC.filter(p=>p.pct===null);
+
+  // veredicto bajo la disponibilidad global
+  const vEl=document.getElementById("g-veredicto");
+  const META_DISP=85;
+  if(disp>=META_DISP && conProblema.length===0){
+    vEl.innerHTML='<span style="color:#0F6E56">✓ Planta sobre meta · todos los procesos operando</span>';
+  } else if(disp>=META_DISP){
+    vEl.innerHTML='<span style="color:#854F0B">⚠ Sobre meta, pero '+conProblema.length+' proceso(s) con afectación</span>';
+  } else {
+    vEl.innerHTML='<span style="color:#A32D2D">▼ Bajo la meta del '+META_DISP+'% · '+conProblema.length+' proceso(s) afectado(s)</span>';
+  }
+
+  // procesos: primero los que tienen problema (grandes), luego sanos (compactos)
+  const filaProc=(p,grande)=>{
+    const c=colorPct(p.pct);
+    const opn=p.maqs.filter(m=>estado[m]==="operacion").length;
+    const cn=p.maqs.filter(m=>META[estado[m]].cuenta).length;
+    return `<div class="proc${grande?' proc-alerta':''}"><div class="r"><span class="nm">${p.n}</span>
+      <span class="pc" style="color:${c[1]}">${p.pct}% <span class="frac">(${opn}/${cn})</span></span></div>
+      <div class="bar"><div class="fill" style="width:${p.pct}%;background:${c[0]}"></div></div></div>`;
+  };
+  let htmlProc="";
+  conProblema.sort((a,b)=>a.pct-b.pct).forEach(p=>htmlProc+=filaProc(p,true));
+  if(sanos.length){
+    htmlProc+=`<div class="sanos-tit">En meta (100%)</div><div class="sanos-grid">`;
+    sanos.forEach(p=>{htmlProc+=`<span class="sano-chip">${p.n}</span>`;});
+    htmlProc+=`</div>`;
+  }
+  sinAct.forEach(p=>{htmlProc+=`<div class="proc proc-inact"><div class="r"><span class="nm">${p.n}</span><span class="pc" style="color:#94a3b8">sin actividad</span></div></div>`;});
+  document.getElementById("procesos").innerHTML=htmlProc;
+
+  // excepciones
+  const procDe={}; Object.entries(PROCESOS).forEach(([n,ms])=>ms.forEach(m=>procDe[m]=n));
+  const exc=ROSTER.filter(m=>estado[m]!=="operacion")
+    .sort((a,b)=>(PRIO[estado[a]]-PRIO[estado[b]])||ROSTER.indexOf(a)-ROSTER.indexOf(b));
+  const ce=document.getElementById("excepciones");
+  ce.innerHTML=exc.length?exc.map(m=>{
+    const ot=otAbiertas[m];
+    const t=ot?tiempoParo(ot.fechaInicio):"";
+    const badge=t?`<span class="paro-t" title="Desde OT abierta en CMMS (${ot.tipo})">⏱ ${t}</span>`:"";
+    return `<div class="exc ${estado[m]}">
+      <span class="m">${m}</span><span class="e">${META[estado[m]].label}</span>
+      ${badge}
+      <span class="p">${procDe[m]}</span>
+      <input class="motivo-in" data-mot="${m}" placeholder="motivo / acción…" value="${(motivos[m]||"").replace(/"/g,'&quot;')}">
+      </div>`;
+  }).join("")
+    :`<div class="exc-vacio">Todas las máquinas operando ✓</div>`;
+  ce.querySelectorAll(".motivo-in").forEach(inp=>{
+    inp.onclick=e=>e.stopPropagation();
+    inp.oninput=e=>{
+      motivos[e.target.dataset.mot]=e.target.value;
+      clearTimeout(window._motTimer);
+      window._motTimer=setTimeout(guardarEstadoActual, 800);
+    };
+  });
+
+  // editor
+  document.getElementById("editor-procs").innerHTML=Object.entries(PROCESOS).map(([n,maqs])=>
+    `<div class="ed-proc"><div class="pt">${n}</div><div class="ed-grid">${
+      maqs.map(m=>`<div class="chip ${estado[m]}" data-m="${m}"><span class="d"></span>${m}</div>`).join("")
+    }</div></div>`).join("");
+
+  document.querySelectorAll("[data-m]").forEach(el=>el.onclick=()=>{
+    const m=el.dataset.m,i=ESTADOS.indexOf(estado[m]);
+    estado[m]=ESTADOS[(i+1)%ESTADOS.length];
+    guardarEstadoActual(m);
+    render();
+  });
+
+  const h=hora();
+  document.getElementById("corte").textContent=h;
+  document.getElementById("corte2").textContent=h;
+  document.getElementById("m-turno").textContent=document.getElementById("turno").value;
+  document.getElementById("m-resp").textContent=document.getElementById("resp").value||"—";
+}
+
+function dibujarGraficas(){ dibujarTendencia(); dibujarPareto(); }
+
+// ---- histórico (Firebase con respaldo local) ----
+let cortesCache=[];
+
+function leerCortesLocal(){try{return JSON.parse(localStorage.getItem(STORE_KEY))||[];}catch(e){return[];}}
+function leerCortes(){ return cortesCache.length?cortesCache:leerCortesLocal(); }
+
+// Suscripción en tiempo real: cualquier equipo que guarde un corte
+// actualiza la tendencia de todos los que tengan el informe abierto.
+function iniciarSync(){
+  const ind=document.getElementById("conexion");
+  if(fbOK && db){
+    if(ind)ind.innerHTML='<span style="width:8px;height:8px;border-radius:50%;background:#1D9E75;display:inline-block"></span> Nube conectada';
+    db.ref("cortes").on("value", snap=>{
+      const val=snap.val();
+      // conservar la clave (_key) de Firebase en cada corte para poder borrarlo
+      cortesCache = val ? Object.keys(val).sort().map(k=>Object.assign({_key:k}, val[k])) : [];
+      localStorage.setItem(STORE_KEY,JSON.stringify(cortesCache)); // respaldo
+      dibujarGraficas();
+    }, err=>{
+      console.warn("Lectura Firebase falló, uso local:",err);
+      cortesCache=leerCortesLocal(); dibujarGraficas();
+    });
+
+    // Estado actual compartido: al abrir, carga el último estatus de cada máquina;
+    // si otro equipo lo cambia, se refleja aquí en vivo.
+    db.ref("estado_actual").on("value", snap=>{
+      const val=snap.val();
+      if(val){
+        if(val.estado) ROSTER.forEach(m=>{ if(val.estado[m]) estado[m]=val.estado[m]; });
+        if(val.motivos) ROSTER.forEach(m=>{ if(val.motivos[m]!==undefined) motivos[m]=val.motivos[m]; });
+        if(val.turno) { const sel=document.getElementById("turno"); if(sel) sel.value=val.turno; }
+        aplicandoRemoto=true; render(); aplicandoRemoto=false;
+      }
+    }, err=>console.warn("Lectura estado_actual falló:",err));
+  } else {
+    if(ind)ind.innerHTML='<span style="width:8px;height:8px;border-radius:50%;background:#EF9F27;display:inline-block"></span> Modo local';
+    cortesCache=leerCortesLocal();
+    dibujarGraficas();
+  }
+}
+
+// Evita bucle: cuando un cambio llega de Firebase, no lo re-guardamos
+let aplicandoRemoto=false;
+
+// Guarda el estatus actual de toda la planta en Firebase (estado vivo compartido).
+// Se llama al cambiar cualquier máquina; así al reabrir, todo está como se dejó.
+function guardarEstadoActual(){
+  if(aplicandoRemoto) return;
+  const payload={
+    estado:estado,
+    motivos:motivos,
+    turno:document.getElementById("turno").value,
+    actualizado:Date.now()
+  };
+  if(fbOK && db){
+    db.ref("estado_actual").set(payload).catch(e=>console.warn("No se pudo guardar estado_actual:",e));
+  }
+  // respaldo local siempre
+  try{ localStorage.setItem("remsa_estado_actual", JSON.stringify(payload)); }catch(e){}
+}
+
+// Carga de respaldo local (si no hay Firebase)
+function cargarEstadoLocal(){
+  try{
+    const v=JSON.parse(localStorage.getItem("remsa_estado_actual"));
+    if(v){
+      if(v.estado) ROSTER.forEach(m=>{ if(v.estado[m]) estado[m]=v.estado[m]; });
+      if(v.motivos) ROSTER.forEach(m=>{ if(v.motivos[m]!==undefined) motivos[m]=v.motivos[m]; });
+      if(v.turno){ const sel=document.getElementById("turno"); if(sel) sel.value=v.turno; }
+    }
+  }catch(e){}
+}
+
+function guardarCorte(){
+  const op=ROSTER.filter(m=>estado[m]==="operacion").length;
+  const base=ROSTER.filter(m=>META[estado[m]].cuenta).length;
+  const disp=base?Math.round(op/base*100):0;
+  const causas={};
+  ESTADOS.filter(e=>e!=="operacion").forEach(e=>{
+    causas[e]=ROSTER.filter(m=>estado[m]===e).length;
+  });
+  const d=new Date();
+  const etq=d.toLocaleString("es-MX",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
+  const fecha=d.toLocaleDateString("es-MX",{day:"2-digit",month:"2-digit",year:"numeric"});
+  const turno=document.getElementById("turno").value;
+  const registro={t:etq, fecha:fecha, disp:disp, turno:turno, causas:causas, ts:Date.now()};
+
+  if(fbOK && db){
+    db.ref("cortes").push(registro)
+      .then(()=>{render(); alert("Corte guardado en la nube: "+disp+"% ("+etq+", turno "+turno+")");})
+      .catch(err=>{
+        console.warn("Guardado Firebase falló, guardo local:",err);
+        const c=leerCortesLocal(); c.push(registro); localStorage.setItem(STORE_KEY,JSON.stringify(c));
+        cortesCache=c; dibujarGraficas(); render();
+        alert("Sin conexión a la nube. Corte guardado localmente: "+disp+"% ("+etq+")");
+      });
+  } else {
+    const c=leerCortesLocal(); c.push(registro); localStorage.setItem(STORE_KEY,JSON.stringify(c));
+    cortesCache=c; dibujarGraficas(); render();
+    alert("Corte guardado localmente: "+disp+"% ("+etq+", turno "+turno+")");
+  }
+}
+
+let chart=null;
+function dibujarTendencia(){
+  const cortes=leerCortes();
+  const empty=document.getElementById("trend-empty");
+  const box=document.getElementById("trend-box");
+  if(cortes.length<2){empty.style.display="block"; box.style.display="none"; return;}
+  empty.style.display="none"; box.style.display="block";
+  const labels=cortes.map(c=>c.t), data=cortes.map(c=>c.disp);
+  if(chart)chart.destroy();
+  if(typeof Chart==="undefined")return;
+  chart=new Chart(document.getElementById("trend"),{
+    type:"line",
+    data:{labels,datasets:[
+      {label:"Disponibilidad %",data,borderColor:"#1D9E75",backgroundColor:"rgba(29,158,117,.12)",fill:true,tension:.3,pointRadius:4,pointBackgroundColor:"#1D9E75"},
+      {label:"Meta 85%",data:labels.map(()=>85),borderColor:"#c8a04a",borderDash:[6,4],pointRadius:0,fill:false}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      scales:{y:{min:0,max:100,ticks:{callback:v=>v+"%"}}},
+      plugins:{legend:{display:true,position:"top",labels:{boxWidth:12,font:{size:12}}}}}
+  });
+}
+
+let chartP=null;
+function dibujarPareto(){
+  const cortes=leerCortes();
+  const empty=document.getElementById("pareto-empty");
+  const box=document.getElementById("pareto-box");
+  const conDatos=cortes.filter(c=>c.causas);
+  if(!conDatos.length){empty.style.display="block"; box.style.display="none"; return;}
+  // acumular por causa
+  const acc={detenida:0,correctivo:0,ajuste:0,demanda:0,personal:0};
+  conDatos.forEach(c=>{Object.keys(acc).forEach(k=>acc[k]+=(c.causas[k]||0));});
+  const orden=Object.entries(acc).filter(([k,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+  if(!orden.length){empty.style.display="block"; box.style.display="none"; return;}
+  empty.style.display="none"; box.style.display="block";
+  const COL={detenida:"#EF9F27",correctivo:"#E24B4A",ajuste:"#7F77DD",demanda:"#888780",personal:"#378ADD"};
+  if(chartP)chartP.destroy();
+  if(typeof Chart==="undefined")return;
+  chartP=new Chart(document.getElementById("pareto"),{
+    type:"bar",
+    data:{labels:orden.map(([k])=>META[k].label),
+      datasets:[{label:"Apariciones acumuladas",data:orden.map(([,v])=>v),
+        backgroundColor:orden.map(([k])=>COL[k])}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:"y",
+      scales:{x:{beginAtZero:true,ticks:{precision:0}}},
+      plugins:{legend:{display:false}}}
+  });
+}
+
+document.getElementById("turno").onchange=()=>{ render(); guardarEstadoActual(); };
+document.getElementById("resp").oninput=render;
+document.getElementById("btn-reset").onclick=()=>{
+  if(!confirm("¿Poner todas las máquinas en Operando? Esto reemplaza el estatus actual compartido.")) return;
+  reset(); guardarEstadoActual(); render();
+};
+document.getElementById("btn-guardar").onclick=guardarCorte;
+document.getElementById("btn-oee").onclick=()=>{
+  if(URL_DASHBOARD_OEE && URL_DASHBOARD_OEE.startsWith("http")){
+    window.open(URL_DASHBOARD_OEE,"_blank");
+  } else {
+    alert("Falta configurar la URL del dashboard OEE.\n\nCuando publiques el dashboard en Netlify, edita la línea URL_DASHBOARD_OEE al inicio del archivo con su dirección.");
+  }
+};
+document.getElementById("btn-png").onclick=()=>{
+  const cap=document.getElementById("captura");
+  // Para el PNG, reemplazar cada input de motivo por texto fluido,
+  // así no se recorta. Se restaura tras capturar.
+  const reemplazos=[];
+  document.querySelectorAll(".motivo-in").forEach(inp=>{
+    const txt=inp.value.trim();
+    const span=document.createElement("span");
+    span.className="motivo-print";
+    span.textContent=txt||"—";
+    span.style.cssText="flex:1; min-width:90px; font-size:14px; font-style:italic; color:#475569; padding:4px 2px; white-space:normal; word-break:break-word;";
+    inp.style.display="none";
+    inp.parentNode.insertBefore(span,inp.nextSibling);
+    reemplazos.push({inp,span});
+  });
+  document.querySelectorAll(".exc").forEach(e=>e.style.alignItems="flex-start");
+  cap.classList.add("exportando");   // sube fuentes solo para la imagen
+  const extra=document.getElementById("analisis-extra");
+  if(extra)extra.style.display="none";   // fuera de la imagen: tendencia y pareto
+
+  // Fijar ancho de captura para nitidez consistente, sin importar el tamaño de ventana
+  const anchoCaptura=1120;
+  const prevWidth=cap.style.width;
+  cap.style.width=anchoCaptura+"px";
+
+  // dpr alto: escala efectiva = scale; con ancho fijo el render sale nítido
+  html2canvas(cap,{
+    scale:4,
+    backgroundColor:"#f4f6f9",
+    width:anchoCaptura,
+    windowWidth:anchoCaptura,
+    useCORS:true,
+    imageTimeout:0,
+    logging:false
+  }).then(c=>{
+    const a=document.createElement("a");a.download="informe_gerencia_REMSA.png";
+    a.href=c.toDataURL("image/png");a.click();
+  }).finally(()=>{
+    cap.style.width=prevWidth;
+    reemplazos.forEach(({inp,span})=>{ span.remove(); inp.style.display=""; });
+    document.querySelectorAll(".exc").forEach(e=>e.style.alignItems="center");
+    cap.classList.remove("exportando");
+    if(extra)extra.style.display="";   // restaurar tendencia y pareto
+  });
+};
+
+if(!fbOK) cargarEstadoLocal();   // sin nube, recupera lo último de este equipo
+render();
+setTimeout(iniciarSync, 400);
+setTimeout(iniciarSyncCMMS, 600);
+// refrescar los tiempos de paro cada minuto (para que avancen solos)
+setInterval(()=>{ if(Object.keys(otAbiertas).length) render(); }, 60000);
+</script>
+</body>
+</html>
